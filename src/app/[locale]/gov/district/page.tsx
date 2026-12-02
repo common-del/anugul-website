@@ -98,21 +98,21 @@ export default function DistrictReportPage({
   const worst = flat.length ? flat.reduce((a, z) => (z.val < a.val ? z : a)) : null;
 
   // Number of schools that scored a full 10/10 across the district — uses the
-  // same Math.round(pct/10) rule the report cards display, so it agrees with
-  // what a school's own card shows.
+  // score printed on each school's PDF report card (overall.score10; null when
+  // a school has no PDF, so it is never counted).
   const highPerforming = Object.values(
-    getSchools() as unknown as Record<string, { overall: { score: number } }>,
-  ).filter((sc) => Math.round(sc.overall.score / 10) === 10).length;
+    getSchools() as unknown as Record<string, { overall: { score10: number | null } }>,
+  ).filter((sc) => sc.overall.score10 === 10).length;
   const topSchools = Object.values(
-    getSchools() as unknown as Record<string, { udise: string; name: string; block: string; cluster: string; overall: { score: number } }>,
+    getSchools() as unknown as Record<string, { udise: string; name: string; block: string; cluster: string; overall: { score10: number | null } }>,
   )
-    .filter((sc) => Math.round(sc.overall.score / 10) === 10)
+    .filter((sc) => sc.overall.score10 === 10)
     .map((sc) => ({
       udise: sc.udise,
       name: schoolDisplayName(sc.udise, sc.name, locale),
       block: blockName(sc.block, locale),
       cluster: clusterName(sc.cluster, locale),
-      score10: `${num(Math.round(sc.overall.score / 10))}/${num(10)}`,
+      score10: `${num(sc.overall.score10 as number)}/${num(10)}`,
     }));
 
   const stats = [

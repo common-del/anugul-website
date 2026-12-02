@@ -107,12 +107,13 @@ def district_excel_data_sheet(ws):
     for r in csv.DictReader(open(os.path.join(DL, "students_anonymised.csv"), encoding="utf-8-sig")):
         pseudo[(r["udise"], r["grade"])].add(r["student_pseudo_id"])
 
-    def out_of_10(score):
-        return int(score / 10 + 0.5)  # same rounding as the report cards
-
+    # School /10 = the score printed on the school's PDF report card
+    # (overall.score10, see apply_pdf_scores.py); None = no PDF, never 0.
+    NA = "Score not available"
     topper = defaultdict(int)
     for s in schools.values():
-        topper[s["block"]] = max(topper[s["block"]], out_of_10(s["overall"]["score"]))
+        if s["overall"].get("score10") is not None:
+            topper[s["block"]] = max(topper[s["block"]], s["overall"]["score10"])
     block_en = {"Athamalik": "Athamallik", "Kishore Nagar": "Kishorenagar", "Talachera": "Talacher"}
 
     navy = "2D3A47"
@@ -161,7 +162,8 @@ def district_excel_data_sheet(ws):
         row = [i, district["name"], block_en.get(s["block"], s["block"]), s["cluster"], u, s["name"], stype,
                (s.get("profile") or {}).get("area", ""), n5, n8,
                grade_score["g5"].get(u), grade_score["g8"].get(u), s["overall"]["score"],
-               out_of_10(s["overall"]["score"]), topper[s["block"]]]
+               s["overall"]["score10"] if s["overall"].get("score10") is not None else NA,
+               topper[s["block"]]]
         row += [grades.get(g, {}).get(sub) for g, sub in subjects]
         r = 3 + i
         for c, v in enumerate(row, 1):

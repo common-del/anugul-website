@@ -97,6 +97,7 @@ export default function FindPage({ params }: { params: { locale: string } }) {
               kmAway: v.kmAway,
               viewReportAria: v.viewReportAria,
               noResultChip: v.noResultChip,
+              scoreNotAvailable: v.scoreNotAvailable,
             }}
           />
         </div>

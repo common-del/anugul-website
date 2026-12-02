@@ -30,7 +30,8 @@ type Profile = {
 };
 type School = {
   udise: string; name: string; block: string; cluster: string;
-  overall: { score: number; band: BandKey };
+  // score10 = the score printed on the school's PDF report card; null = no PDF
+  overall: { score: number; score10: number | null; band: BandKey };
   byGrade: Record<string, Record<string, number>>;
   assessedStudents: number | null;
   profile: Profile | null;
@@ -39,7 +40,6 @@ type School = {
 };
 const schools = getSchools() as unknown as Record<string, School>;
 const extraById = new Map(getExtraSchools().map((e) => [e.id, e]));
-const score10 = (pct: number) => Math.round(pct / 10);
 
 export function generateStaticParams() {
   return locales.flatMap((locale) => [
@@ -107,7 +107,7 @@ export default function PrincipalPage({
   const t = getDict(locale);
   const v = t.v2;
   const num = (n: number) => fmtNum(n, locale);
-  const overall10 = score10(s.overall.score);
+  const overall10 = s.overall.score10;
   const dispName = schoolDisplayName(s.udise, s.name, locale);
 
   // Colourful action icons (owner 2026-07-21): larger, each a distinct hue in a
@@ -160,11 +160,14 @@ export default function PrincipalPage({
     .map((n) => {
       const ns = schools[n.udise];
       return ns
-        ? { udise: ns.udise, name: schoolDisplayName(ns.udise, ns.name, locale), km: n.km, s10: score10(ns.overall.score) }
+        ? { udise: ns.udise, name: schoolDisplayName(ns.udise, ns.name, locale), km: n.km, s10: ns.overall.score10 }
         : null;
     })
-    .filter(Boolean) as { udise: string; name: string; km: number | null; s10: number }[];
-  neighbours.sort((a, z) => z.s10 - a.s10);
+    .filter(Boolean) as { udise: string; name: string; km: number | null; s10: number | null }[];
+  // schools without a PDF score are left out of the ranking (listed last)
+  neighbours.sort((a, z) =>
+    a.s10 == null ? (z.s10 == null ? 0 : 1) : z.s10 == null ? -1 : z.s10 - a.s10,
+  );
 
   // block slug for the Explore links
   const blockSlug = getBlockSlugs().find((b) => b.name === s.block)?.slug;
@@ -204,9 +207,15 @@ export default function PrincipalPage({
               {v.overallPerformanceScore}
             </span>
             <span className="flex items-baseline gap-0.5 rounded-xl bg-gov px-4 py-2.5 tabular-nums text-white">
-              <span className="text-[26px] font-extrabold leading-none">{num(overall10)}</span>
-              <span className="text-xl font-bold leading-none text-white/70">/</span>
-              <span className="text-[26px] font-extrabold leading-none">{num(10)}</span>
+              {overall10 == null ? (
+                <span className="text-base font-bold leading-none">{v.scoreNotAvailable}</span>
+              ) : (
+                <>
+                  <span className="text-[26px] font-extrabold leading-none">{num(overall10)}</span>
+                  <span className="text-xl font-bold leading-none text-white/70">/</span>
+                  <span className="text-[26px] font-extrabold leading-none">{num(10)}</span>
+                </>
+              )}
             </span>
           </div>
         </section>
@@ -363,12 +372,16 @@ export default function PrincipalPage({
                   <li key={n.udise}>
                     <Link
                       href={`/${locale}/principal/${n.udise}/`}
-                      aria-label={v.viewReportAria
-                        .replace("{name}", n.name)
-                        .replace("{n}", num(n.s10))
-                        .replace("{max}", num(10))}
+                      aria-label={
+                        n.s10 == null
+                          ? `${n.name}: ${v.scoreNotAvailable}`
+                          : v.viewReportAria
+                              .replace("{name}", n.name)
+                              .replace("{n}", num(n.s10))
+                              .replace("{max}", num(10))
+                      }
                       className="flex min-h-[64px] items-center justify-between gap-3 rounded-xl px-4 py-3 transition hover:brightness-[0.97]"
-                      style={{ backgroundColor: tintFor(n.s10) }}
+                      style={n.s10 == null ? undefined : { backgroundColor: tintFor(n.s10) }}
                     >
                       <span className="min-w-0">
                         {n.km != null && (
@@ -379,15 +392,21 @@ export default function PrincipalPage({
                         <span className="mt-0.5 block truncate text-sm font-semibold text-gov-ink">
                           {n.name}
                         </span>
-                        <span className="mt-1 block">
-                          <Stars score={n.s10} size={20} label={`${num(n.s10)}/${num(10)}`} />
-                        </span>
+                        {n.s10 != null && (
+                          <span className="mt-1 block">
+                            <Stars score={n.s10} size={20} label={`${num(n.s10)}/${num(10)}`} />
+                          </span>
+                        )}
                       </span>
                       <span className="flex shrink-0 items-center gap-2.5">
-                        <span className="tabular-nums">
-                          <span className="text-2xl font-extrabold text-gov-ink">{num(n.s10)}</span>
-                          <span className="text-xs text-gov-ink/70">/{num(10)}</span>
-                        </span>
+                        {n.s10 == null ? (
+                          <span className="text-xs font-bold text-gov-ink">{v.scoreNotAvailable}</span>
+                        ) : (
+                          <span className="tabular-nums">
+                            <span className="text-2xl font-extrabold text-gov-ink">{num(n.s10)}</span>
+                            <span className="text-xs text-gov-ink/70">/{num(10)}</span>
+                          </span>
+                        )}
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A97A6" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                           <path d="M9 6l6 6-6 6" />
                         </svg>

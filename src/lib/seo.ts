@@ -95,8 +95,11 @@ export function blockSeo(l: Locale, block: string, avg: number, schoolCount: num
 }
 
 // name stays English in both locales; block is already display-localized.
-export function schoolSeo(l: Locale, name: string, block: string, score10: number): TD {
-  const s = `${fmtNum(score10, l)}/${fmtNum(10, l)}`;
+export function schoolSeo(l: Locale, name: string, block: string, score10: number | null): TD {
+  const s =
+    score10 == null
+      ? pick({ en: "Score not available", od: "ସ୍କୋର ଉପଲବ୍ଧ ନାହିଁ" }, l)
+      : `${fmtNum(score10, l)}/${fmtNum(10, l)}`;
   return {
     title: pick({
       en: `${name} — Report Card | Anugola (Angul)`,

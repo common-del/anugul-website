@@ -6,9 +6,10 @@ import type { Locale } from "@/lib/i18n/config";
 
 // Block report "Schools by band" cards. Clicking a band opens the list of its
 // schools, closed again with the "×" at the top right.
-type S = { udise: string; name: string; cluster: string; clusterSlug?: string; score: number; band: string };
+// score10 = score printed on the school's PDF report card; null = no PDF
+type S = { udise: string; name: string; cluster: string; clusterSlug?: string; score: number; score10: number | null; band: string };
 type Band = { key: string; label: string; count: number; color: string; text: string };
-type Labels = { schoolsWord: string; clusterWord: string; noSchools: string; closeList: string };
+type Labels = { schoolsWord: string; clusterWord: string; noSchools: string; closeList: string; scoreNotAvailable: string };
 
 export default function BandCards({
   locale, bands, schools, labels,
@@ -17,7 +18,16 @@ export default function BandCards({
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const cur = bands.find((b) => b.key === open);
-  const list = open ? schools.filter((s) => s.band === open).sort((a, z) => a.score - z.score) : [];
+  // sorted by PDF score (ties by %); schools with no PDF score listed last
+  const list = open
+    ? schools
+        .filter((s) => s.band === open)
+        .sort((a, z) =>
+          a.score10 == null || z.score10 == null
+            ? (a.score10 == null ? 1 : 0) - (z.score10 == null ? 1 : 0)
+            : a.score10 - z.score10 || a.score - z.score,
+        )
+    : [];
   return (
     <div className="mt-3">
       <div className="grid grid-cols-2 gap-2.5">
@@ -63,7 +73,7 @@ export default function BandCards({
                       <span className="block truncate text-xs text-muted">{s.cluster} {labels.clusterWord}</span>
                     )}
                   </span>
-                  <span className="shrink-0 font-bold tabular-nums" style={{ color: cur.text }}>{Math.round(s.score / 10)}/10</span>
+                  <span className="shrink-0 font-bold tabular-nums" style={{ color: cur.text }}>{s.score10 == null ? labels.scoreNotAvailable : `${s.score10}/10`}</span>
                 </li>
               ))}
             </ul>

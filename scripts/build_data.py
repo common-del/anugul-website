@@ -931,6 +931,11 @@ try:
 except Exception as _e:
     print("  WARN: unit rename post-process skipped:", _e)
 
+# --- school /10 scores = the score printed on each school's PDF report card ---
+# The PDF is final (owner decision 2026-12-02). See scripts/apply_pdf_scores.py.
+from apply_pdf_scores import apply as _apply_pdf_scores
+_apply_pdf_scores()
+
 print("\n--- QA summary ---")
 print(json.dumps(qa, ensure_ascii=False, indent=2)[:2000])
 print(f"\nDONE. {len(schools)} school records -> {OUT}")

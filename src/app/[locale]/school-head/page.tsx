@@ -54,6 +54,7 @@ export default function SchoolHeadPage({
               kmAway: v.kmAway,
               viewReportAria: v.viewReportAria,
               noResultChip: v.noResultChip,
+              scoreNotAvailable: v.scoreNotAvailable,
             }}
           />
         </div>

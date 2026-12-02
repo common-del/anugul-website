@@ -42,7 +42,8 @@ type School = {
   name: string;
   block: string;
   cluster: string;
-  overall: { score: number; band: BandKey };
+  // score10 = the score printed on the school's PDF report card; null = no PDF
+  overall: { score: number; score10: number | null; band: BandKey };
   byGrade: Record<string, Record<string, number>>;
   assessedStudents: number | null;
   profile: Profile | null;
@@ -61,8 +62,6 @@ const EXPLAINER: Record<string, string> = {
   Talachera: "lq_Z0Ikqlag",
 };
 const EXPLAINER_DEFAULT = "OcBdapIlGHM";
-
-const score10 = (pct: number) => Math.round(pct / 10);
 
 export function generateStaticParams() {
   return locales.flatMap((locale) => [
@@ -85,7 +84,7 @@ export function generateMetadata({
     locale,
     schoolDisplayName(s.udise, s.name, locale),
     blockName(s.block, locale),
-    score10(s.overall.score),
+    s.overall.score10,
   );
   return pageMeta(locale, `school/${params.udise}/`, title, description);
 }
@@ -118,7 +117,7 @@ export default function SchoolPage({
   const t = getDict(locale);
   const v = t.v2;
   const num = (n: number) => fmtNum(n, locale);
-  const overall10 = score10(s.overall.score);
+  const overall10 = s.overall.score10;
   const dispName = schoolDisplayName(s.udise, s.name, locale);
 
   const neighbours = (s.neighbours ?? [])
@@ -132,16 +131,19 @@ export default function SchoolPage({
             name: schoolDisplayName(ns.udise, ns.name, locale),
             cluster: ns.cluster,
             km: n.km,
-            s10: score10(ns.overall.score),
+            s10: ns.overall.score10,
             band: ns.overall.band,
           }
         : null;
     })
     .filter(Boolean) as {
     udise: string; name: string; cluster: string; km: number | null;
-    s10: number; band: BandKey;
+    s10: number | null; band: BandKey;
   }[];
-  neighbours.sort((a, z) => z.s10 - a.s10);
+  // schools without a PDF score are left out of the ranking (listed last)
+  neighbours.sort((a, z) =>
+    a.s10 == null ? (z.s10 == null ? 0 : 1) : z.s10 == null ? -1 : z.s10 - a.s10,
+  );
 
   // About tiles, split into two rows: type + classes (top), then students +
   // teachers + location (bottom), so Location sits with the counts and never
@@ -215,9 +217,15 @@ export default function SchoolPage({
               {v.overallPerformanceScore}
             </span>
             <span className="flex items-baseline gap-0.5 rounded-xl bg-gov px-4 py-2.5 tabular-nums text-white">
-              <span className="text-[26px] font-extrabold leading-none">{num(overall10)}</span>
-              <span className="text-xl font-bold leading-none text-white/70">/</span>
-              <span className="text-[26px] font-extrabold leading-none">{num(10)}</span>
+              {overall10 == null ? (
+                <span className="text-base font-bold leading-none">{v.scoreNotAvailable}</span>
+              ) : (
+                <>
+                  <span className="text-[26px] font-extrabold leading-none">{num(overall10)}</span>
+                  <span className="text-xl font-bold leading-none text-white/70">/</span>
+                  <span className="text-[26px] font-extrabold leading-none">{num(10)}</span>
+                </>
+              )}
             </span>
           </div>
         </section>
@@ -399,12 +407,16 @@ export default function SchoolPage({
                     <li key={n.udise}>
                       <Link
                         href={`/${locale}/school/${n.udise}/`}
-                        aria-label={v.viewReportAria
-                          .replace("{name}", n.name)
-                          .replace("{n}", num(n.s10))
-                          .replace("{max}", num(10))}
+                        aria-label={
+                          n.s10 == null
+                            ? `${n.name}: ${v.scoreNotAvailable}`
+                            : v.viewReportAria
+                                .replace("{name}", n.name)
+                                .replace("{n}", num(n.s10))
+                                .replace("{max}", num(10))
+                        }
                         className="flex min-h-[64px] items-center justify-between gap-3 px-4 py-3 transition hover:brightness-[0.97]"
-                        style={{ backgroundColor: tintFor(n.s10) }}
+                        style={n.s10 == null ? undefined : { backgroundColor: tintFor(n.s10) }}
                       >
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-bold text-gov-ink">
@@ -415,17 +427,23 @@ export default function SchoolPage({
                               {v.kmAway.replace("{km}", num(n.km))}
                             </span>
                           )}
-                          <span className="mt-1 block">
-                            <Stars score={n.s10} size={16} label={`${num(n.s10)}/${num(10)}`} />
-                          </span>
+                          {n.s10 != null && (
+                            <span className="mt-1 block">
+                              <Stars score={n.s10} size={16} label={`${num(n.s10)}/${num(10)}`} />
+                            </span>
+                          )}
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
-                          <span className="tabular-nums">
-                            <span className="text-xl font-extrabold text-gov-ink">
-                              {num(n.s10)}
+                          {n.s10 == null ? (
+                            <span className="text-xs font-bold text-gov-ink">{v.scoreNotAvailable}</span>
+                          ) : (
+                            <span className="tabular-nums">
+                              <span className="text-xl font-extrabold text-gov-ink">
+                                {num(n.s10)}
+                              </span>
+                              <span className="text-xs text-gov-ink/70">/{num(10)}</span>
                             </span>
-                            <span className="text-xs text-gov-ink/70">/{num(10)}</span>
-                          </span>
+                          )}
                           <svg
                             width="16"
                             height="16"

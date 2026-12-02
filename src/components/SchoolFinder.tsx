@@ -10,7 +10,7 @@ import { blockName, clusterName } from "@/lib/placeNames";
 import { track } from "@/lib/analytics";
 import { expandName } from "@/lib/expandName";
 
-type Item = { u: string; n: string; b: string; c: string; st: string; s10?: number; band?: BandKey; nod?: string; noResult?: boolean };
+type Item = { u: string; n: string; b: string; c: string; st: string; s10?: number | null; band?: BandKey; nod?: string; noResult?: boolean };
 type Geo = { u: string; lat: number; lon: number };
 type ExtraSchool = { id: string; udise: string | null; block: string; cluster: string; name: string; nameOd: string; odVerified: boolean };
 
@@ -36,6 +36,7 @@ type Labels = {
   kmAway: string;
   viewReportAria: string;
   noResultChip: string;
+  scoreNotAvailable: string;
 };
 
 function havKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
@@ -188,14 +189,17 @@ export default function SchoolFinder({
   // focal number; enlarged filled stars; chevron signals "tap to open".
   const Card = ({ s, km }: { s: Item; km?: number }) => {
     const nm = locale === "od" && s.nod ? s.nod : expandName(s.n);
-    const sc = s.s10 ?? 0;
+    // s10 = score printed on the school's PDF report card; null = no PDF
+    const sc = s.s10 ?? null;
     return (
     <Link
       href={`/${locale}/${dest}/${s.u}/`}
       aria-label={
         s.noResult
           ? `${nm} — ${labels.noResultChip}`
-          : labels.viewReportAria
+          : sc == null
+            ? `${nm} — ${labels.scoreNotAvailable}`
+            : labels.viewReportAria
               .replace("{name}", nm)
               .replace("{n}", num(sc))
               .replace("{max}", num(10))
@@ -214,11 +218,17 @@ export default function SchoolFinder({
           </span>
         ) : (
           <span className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <Stars score={sc} size={20} label={`${num(sc)}/${num(10)}`} />
+            {sc != null && <Stars score={sc} size={20} label={`${num(sc)}/${num(10)}`} />}
             <span className="text-xs font-semibold text-muted">
               {labels.overallScore}{" "}
-              <span className="text-xl font-extrabold tabular-nums text-gov">{num(sc)}</span>
-              <span className="font-bold text-gov">/{num(10)}</span>
+              {sc == null ? (
+                <span className="font-bold text-gov">{labels.scoreNotAvailable}</span>
+              ) : (
+                <>
+                  <span className="text-xl font-extrabold tabular-nums text-gov">{num(sc)}</span>
+                  <span className="font-bold text-gov">/{num(10)}</span>
+                </>
+              )}
             </span>
           </span>
         )}

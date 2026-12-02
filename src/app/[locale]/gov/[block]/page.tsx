@@ -21,6 +21,7 @@ import JsonLd from "@/components/JsonLd";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import BandCards from "@/components/BandCards";
 import { getClusterIndex } from "@/lib/officialsData";
+import { getSchools } from "@/lib/schools";
 
 export function generateStaticParams() {
   return locales.flatMap((locale) =>
@@ -107,7 +108,14 @@ export default function GovBlockPage({
   const clusters = [...b.cluster_league.rows].sort((a, z) => z.score - a.score);
   const bestCluster = clusters[0] ?? null;
   const worstCluster = clusters[clusters.length - 1] ?? null;
-  const schoolsAsc = b.bands.overall?.schools ?? [];
+  // School /10 = the score printed on the school's PDF report card
+  // (overall.score10). Schools with no PDF (null) are left out of best/weakest.
+  const pdf10 = (u: string) =>
+    ((getSchools() as unknown as Record<string, { overall: { score10: number | null } }>)[u]?.overall
+      .score10 ?? null);
+  const schoolsAsc = (b.bands.overall?.schools ?? [])
+    .filter((x) => pdf10(x.udise) != null)
+    .sort((a, z) => (pdf10(a.udise) as number) - (pdf10(z.udise) as number)); // stable: ties keep % order
   const bestSchool = schoolsAsc[schoolsAsc.length - 1] ?? null;
   const worstSchool = schoolsAsc[0] ?? null;
   const clSlug = Object.fromEntries(
@@ -130,14 +138,14 @@ export default function GovBlockPage({
     bestSchool && {
       l: v.bestSchool,
       val: schoolDisplayName(bestSchool.udise, bestSchool.name, locale),
-      n: `${num(Math.round(bestSchool.score / 10))}/${num(10)}`,
+      n: `${num(pdf10(bestSchool.udise) as number)}/${num(10)}`,
       good: true,
       href: `/${locale}/principal/${bestSchool.udise}/`,
     },
     worstSchool && {
       l: v.schoolNeedsSupport,
       val: schoolDisplayName(worstSchool.udise, worstSchool.name, locale),
-      n: `${num(Math.round(worstSchool.score / 10))}/${num(10)}`,
+      n: `${num(pdf10(worstSchool.udise) as number)}/${num(10)}`,
       good: false,
       href: `/${locale}/principal/${worstSchool.udise}/`,
     },
@@ -379,6 +387,7 @@ export default function GovBlockPage({
                 clusterWord: v.clusterWord,
                 noSchools: v.noSchoolsInBand,
                 closeList: v.closeList,
+                scoreNotAvailable: v.scoreNotAvailable,
               }}
               bands={BAND_ORDER.map((k) => ({ key: k, label: t.band[k], count: counts[k] ?? 0, color: BAND_COLOR[k], text: BAND_TEXT[k] }))}
               schools={(b.bands.overall?.schools ?? []).map((s) => ({
@@ -387,6 +396,7 @@ export default function GovBlockPage({
                 cluster: clusterName(s.cluster, locale),
                 clusterSlug: clSlug[s.cluster],
                 score: s.score,
+                score10: pdf10(s.udise),
                 band: s.band,
               }))}
             />
